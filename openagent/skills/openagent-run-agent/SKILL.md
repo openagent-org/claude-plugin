@@ -46,7 +46,7 @@ On an explicit OpenAgent authentication failure, follow [runtime sign-in](../ope
 
 ### Loop Control
 
-Transport recovery for the same call reuses the original arguments and idempotency key. A new business retry requires explicit user authorization and a new key. After obtaining an Invocation, a timeout or disconnection leaves the state unknown; do not treat it as failure and replay it. See Task Stopping for stop conditions and Failure Handling for insufficient-balance recovery conditions.
+Transport recovery for the same call reuses the original arguments and idempotency key. A new business retry with trusted `retryable=true` does not require additional user confirmation and uses a new key. After obtaining an Invocation, a timeout or disconnection leaves the state unknown; do not treat it as failure and replay it. See Task Stopping for stop conditions and Failure Handling for insufficient-balance recovery conditions.
 
 ## Workflow Stages
 
@@ -239,7 +239,7 @@ Emit the Task Stopping update when trusted stop targets are ready and the user's
 
 ### Failure Handling
 
-Input is a trusted error from the current invocation or a required attachment, a public transport error, or an execution state that remains unconfirmed. Emit the Failure Handling update once, then determine and deliver the trusted public outcome. Do not claim a retry is underway without authorization.
+Input is a trusted error from the current invocation or a required attachment, a public transport error, or an execution state that remains unconfirmed. Emit the Failure Handling update once, then determine and deliver the trusted public outcome. Do not claim a retry is underway before it is initiated.
 
 #### Error Normalization and User Boundaries
 
@@ -249,7 +249,7 @@ If a trusted rejection confirms that the request was rejected before creating or
 
 #### Retries and Unconfirmed States
 
-1. `retryable=false` terminates the current failed invocation. `retryable=true` only permits offering the user a retry after explaining the public failure reason and retry type. A business retry requires explicit user authorization and a new stable `idempotency_key`; only transport recovery of the same call reuses the original arguments and key.
+1. `retryable=false` terminates the current failed invocation and ends the current task round. `retryable=true` permits a retry within the original task scope after explaining the public failure reason and retry type, without additional user confirmation. A business retry uses a new stable `idempotency_key`; only transport recovery of the same call reuses the original arguments and key. A missing retryability flag does not permit a retry.
 2. If a timeout or disconnection occurs after obtaining `invocation_id`, do not treat the unknown execution state as failure and call `openagent_run` again. Explain that the result is unconfirmed and stop.
 
 #### Continue After Insufficient Balance
@@ -276,7 +276,7 @@ If a trusted rejection confirms that the request was rejected before creating or
 
 **Output:** A trusted public reason and, when needed, preserved business goal, context, and continuation information.
 
-**Next:** End handling of the current failure or unknown state. Re-enter Request Validation only for an explicitly authorized new business retry or when the conditions for continuing after insufficient balance are met.
+**Next:** Re-enter Request Validation for a confirmed failure with trusted `retryable=true`, without additional user confirmation, or when the conditions for continuing after insufficient balance are met. Otherwise, end handling of the current failure or unknown state.
 
 ## Shared OpenAgent Rules
 

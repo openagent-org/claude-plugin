@@ -291,6 +291,8 @@ Rules:
 - Surface the native `openagent_progress` result directly without transforming or summarizing it.
 - Treat only the `openagent_run` response as the task result. If the server-side state in a trusted result is `status=cancelled`, only acknowledge that the task was cancelled and end immediately. Even if `isError=true`, do not enter failure handling, retry, switch Agents, start dependent tasks, or use Host Completion. A timeout or disconnection alone does not prove that the task was cancelled.
 
+On a confirmed execution failure, first report the trusted public reason through `Invocation Failed`. `retryable=false` ends the current task round; do not rerun, refine the prompt, or switch Agents to bypass it. `retryable=true` permits a new business retry within the original task scope without additional user confirmation; use a new stable `idempotency_key` and return to `Agent Execution`. A missing retryability flag does not permit a retry.
+
 **Output:** The complete `openagent_run` response; the `openagent_progress` result is display-only.
 
 **MANDATORY IMMEDIATE NEXT STEP:** For a trusted `status=cancelled`, acknowledge cancellation and end directly. For all other `openagent_run` results, enter `Result Validation and Delivery` immediately. If the result is usable but the overall task remains incomplete, the next visible message must first display a standalone summary and all user-facing artifacts according to Output Handling; perform no other actions or tool calls before displaying them.
